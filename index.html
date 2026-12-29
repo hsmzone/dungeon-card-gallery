@@ -36,9 +36,10 @@ h2{font-size:24px;margin:23px 0 12px;line-height:1.5}.desc{font-size:14px;line-h
 .card-visual .placeholder{position:relative;z-index:1;text-align:center;padding:12px}
 .art .full-card,.detail-art .full-card{width:100%;height:100%;object-fit:contain;padding:0}
 </style>
+
 </head>
 <body>
-<header><div><div class="eyebrow">DELICIOUS IN DUNGEON · CARD ARCHIVE</div><h1>미궁의 카드모음</h1><div class="subtitle">다른 컴퓨터에서도 열 수 있는 카드모음입니다.</div></div><div class="status off" id="status"><span class="dot"></span><span id="statusText">데이터 연결 중</span></div></header>
+<header><div><div class="eyebrow">DELICIOUS IN DUNGEON · CARD ARCHIVE</div><h1>미궁의 카드 편집기</h1><div class="subtitle">전체 카드를 검수하고 상세 화면에서 게임 원본을 편집합니다.</div></div><div class="status off" id="status"><span class="dot"></span><span id="statusText">데이터 연결 중</span></div></header>
 <div class="banner" id="banner"></div>
 <main><nav id="tabs"></nav><section class="collection"><div class="toolbar"><input id="search" type="search" placeholder="이름이나 효과로 검색" aria-label="카드 검색"><select id="grade" aria-label="카드 등급"><option value="">모든 등급</option><option value="0">일반</option><option value="1">고급</option><option value="2">최고급</option><option value="3">전설</option></select></div><div class="results" id="results"></div><div class="grid" id="grid"></div></section><aside id="detail"><div class="empty">카드를 선택하면 상세 정보가 표시됩니다.</div></aside></main>
 <script src="card-data.js"></script>
@@ -55,14 +56,15 @@ if(card.frame){const frame=node('img','frame');frame.src=card.frame;frame.alt=ca
 if(card.image){const img=node('img','picture');img.src=card.image;img.alt=card.name;img.loading=large?'eager':'lazy';img.onerror=()=>{img.remove();visual.append(node('span','placeholder','이미지를 불러오지 못했습니다'))};visual.append(img)}else visual.append(node('span','placeholder','이미지 미등록'));
 box.append(visual);return box}
 function filtered(){const term=$('search').value.trim().toLocaleLowerCase(),grade=$('grade').value;return cards.filter(c=>c.type===tab&&(tab===types[0]||grade===''||String(c.grade)===grade)&&(!term||(c.name+' '+c.description).toLocaleLowerCase().includes(term)))}
-function draw(){const list=filtered();$('grade').disabled=tab===types[0];$('tabs').replaceChildren();for(const t of types){const b=node('button','tab'+(tab===t?' active':''));b.append(node('span','',t),node('span','count',String(cards.filter(c=>c.type===t).length)));b.onclick=()=>{tab=t;selected=null;draw()};$('tabs').append(b)}
+function draw(){const list=filtered();$('grade').disabled=tab==='미궁의 법칙';$('tabs').replaceChildren();for(const t of types){const b=node('button','tab'+(tab===t?' active':''));b.append(node('span','',t),node('span','count',String(cards.filter(c=>t==='전체'||c.type===t).length)));b.onclick=()=>{tab=t;selected=null;draw()};$('tabs').append(b)}
 if(!list.some(c=>c.id===selected))selected=list[0]?.id??null;$('results').textContent=tab+' · '+list.length+'종';$('grid').replaceChildren();for(const card of list){const b=node('button','card'+(card.id===selected?' selected':''));b.append(art(card),node('div','card-name',card.name),node('div','tag',card.gradeName+(card.subtype==='조미료'?' · 조미료':'')));b.onclick=()=>{selected=card.id;draw()};$('grid').append(b)}if(!list.length)$('grid').append(node('div','empty','조건에 맞는 카드가 없습니다.'));detail(cards.find(c=>c.id===selected))}
 function detail(card){$('detail').replaceChildren();if(!card){$('detail').append(node('div','empty','표시할 카드가 없습니다.'));return}$('detail').append(node('div','detail-caption','CARD DETAIL'),art(card,true),node('h2','',card.name),node('div','tag',card.type+' · '+card.gradeName),node('div','desc',card.description||'등록된 효과 설명이 없습니다.'),node('div','source',card.path),node('div','hint','내보낸 시점의 카드 데이터입니다. 원본 변경사항을 반영하려면 다시 내보내세요.'))}
 function status(ok,text){$('status').classList.toggle('off',!ok);$('statusText').textContent=text}
-async function sync(){if(loading||location.protocol==='file:')return;loading=true;try{const r=await fetch('/api/cards',{cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'연결 실패');lastGood=new Date();const ready=data.cards.filter(c=>c.fullCard).length;status(true,'전체 카드 '+ready+'/'+data.cards.length+' · '+lastGood.toLocaleTimeString('ko-KR'));$('banner').style.display=data.missing.length?'block':'none';if(data.missing.length)$('banner').textContent='카드 데이터베이스에서 연결이 끊어진 카드 '+data.missing.length+'개를 찾았습니다.';if(version!==data.version){version=data.version;cards=data.cards;draw()}}catch(e){status(false,'연결 확인 중');$('banner').style.display='block';$('banner').textContent='자동 연동이 중단되었습니다. 「카드모음 열기.cmd」를 다시 실행해 주세요. '+e.message}finally{loading=false}}
+async function sync(){if(loading||window.cardEditorBusy||location.protocol==='file:')return;loading=true;try{const r=await fetch('/api/cards',{cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'연결 실패');lastGood=new Date();const ready=data.cards.filter(c=>c.fullCard).length;status(true,'전체 카드 '+ready+'/'+data.cards.length+' · '+lastGood.toLocaleTimeString('ko-KR'));$('banner').style.display=data.missing.length?'block':'none';if(data.missing.length)$('banner').textContent='카드 데이터베이스에서 연결이 끊어진 카드 '+data.missing.length+'개를 찾았습니다.';if(version!==data.version){version=data.version;cards=data.cards;draw()}}catch(e){status(false,'연결 확인 중');$('banner').style.display='block';$('banner').textContent='자동 연동이 중단되었습니다. 「카드모음 열기.cmd」를 다시 실행해 주세요. '+e.message}finally{loading=false}}
 $('search').oninput=draw;$('grade').onchange=draw;
 cards=window.CARD_GALLERY_SNAPSHOT.cards;draw();
 status(true,'저장된 카드모음 · '+window.CARD_GALLERY_SNAPSHOT.updated);
 
 </script>
+
 </body></html>
